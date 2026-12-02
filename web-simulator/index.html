@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kyros AirMouse — Local Browser Simulator</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #0d1117; color: #e6edf3; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+    h1 { color: #00e5ff; margin-bottom: 6px; }
+    .panel { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 16px; width: 100%; max-width: 720px; margin-top: 12px; }
+    #stage { position: relative; width: 100%; height: 380px; background: #010409; border: 2px solid #00e5ff44; border-radius: 10px; overflow: hidden; cursor: crosshair; }
+    #cursor { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: rgba(0,229,255,0.8); border: 2px solid #fff; pointer-events: none; transform: translate(-50%, -50%); left: 50%; top: 50%; }
+    .controls { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+    label { font-size: 14px; }
+    #log { font-family: monospace; font-size: 12px; color: #8b949e; max-height: 100px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <h1>Kyros AirMouse Simulator</h1>
+  <p>Move pointer inside the box to test CoordinateMapper smoothing &amp; click/hold to test GestureStateMachine (Tap vs Drag).</p>
+
+  <div class="panel">
+    <div class="controls">
+      <label>Smoothing Alpha: <input id="alpha" type="range" min="0.05" max="1" step="0.05" value="0.35" /> <span id="alphaVal">0.35</span></label>
+      <label><input id="mirror" type="checkbox" checked /> Mirror X</label>
+      <span id="stateBadge">State: HOVER</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div id="stage">
+      <div id="cursor"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <strong>Event Log</strong>
+    <div id="log"></div>
+  </div>
+
+  <script>
+    const stage = document.getElementById('stage');
+    const cursor = document.getElementById('cursor');
+    const alphaInput = document.getElementById('alpha');
+    const alphaVal = document.getElementById('alphaVal');
+    const mirrorInput = document.getElementById('mirror');
+    const stateBadge = document.getElementById('stateBadge');
+    const logEl = document.getElementById('log');
+
+    let sx = null, sy = null, downTime = 0, state = 'HOVER';
+
+    function log(msg) {
+      const div = document.createElement('div');
+      div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      logEl.prepend(div);
+    }
+
+    alphaInput.oninput = () => alphaVal.textContent = alphaInput.value;
+
+    stage.addEventListener('pointermove', (e) => {
+      const rect = stage.getBoundingClientRect();
+      let nx = (e.clientX - rect.left) / rect.width;
+      let ny = (e.clientY - rect.top) / rect.height;
+      if (mirrorInput.checked) nx = 1 - nx;
+
+      const tx = nx * rect.width;
+      const ty = ny * rect.height;
+      const alpha = parseFloat(alphaInput.value);
+      sx = sx === null ? tx : sx + alpha * (tx - sx);
+      sy = sy === null ? ty : sy + alpha * (ty - sy);
+
+      cursor.style.left = sx + 'px';
+      cursor.style.top = sy + 'px';
+
+      if (state === 'PINCH_DOWN' && performance.now() - downTime >= 220) {
+        state = 'DRAGGING';
+        stateBadge.textContent = 'State: DRAGGING';
+        log('DragStart');
+      }
+    });
+
+    stage.addEventListener('pointerdown', () => {
+      downTime = performance.now();
+      state = 'PINCH_DOWN';
+      stateBadge.textContent = 'State: PINCH_DOWN';
+    });
+
+    stage.addEventListener('pointerup', () => {
+      if (state === 'PINCH_DOWN') {
+        log(`Tap at (${Math.round(sx || 0)}, ${Math.round(sy || 0)})`);
+      } else if (state === 'DRAGGING') {
+        log(`DragEnd at (${Math.round(sx || 0)}, ${Math.round(sy || 0)})`);
+      }
+      state = 'HOVER';
+      stateBadge.textContent = 'State: HOVER';
+    });
+  </script>
+</body>
+</html>

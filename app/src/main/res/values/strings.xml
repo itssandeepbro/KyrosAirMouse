@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Kyros AirMouse</string>
+    <string name="accessibility_service_description">Allows Kyros AirMouse to inject touch taps, drags, and scrolls from hand gestures.</string>
+</resources>
